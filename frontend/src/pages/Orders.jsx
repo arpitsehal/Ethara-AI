@@ -1,6 +1,19 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import api, { getErrorMessage } from "../api/client.js";
-import Alert from "../components/Alert.jsx";
+import Toaster from "../components/Toaster.jsx";
+import PageTransition from "../components/PageTransition.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import Button from "../components/Button.jsx";
+import Modal from "../components/Modal.jsx";
+import { container, rowItem } from "../motion.js";
+import {
+  IconCart,
+  IconPlus,
+  IconTrash,
+  IconEye,
+  IconInbox,
+} from "../components/icons.jsx";
 
 export default function Orders() {
   const [orders, setOrders] = useState([]);
@@ -120,24 +133,28 @@ export default function Orders() {
   }
 
   return (
-    <>
-      <div className="page-header">
-        <h2>Orders</h2>
-      </div>
+    <PageTransition>
+      <Toaster
+        error={error}
+        success={success}
+        onClearError={() => setError("")}
+        onClearSuccess={() => setSuccess("")}
+      />
 
-      <Alert message={error} onClose={() => setError("")} />
-      <Alert type="success" message={success} onClose={() => setSuccess("")} />
+      <PageHeader title="Orders" subtitle="Place orders and review past activity." />
 
       <div className="card">
-        <h3>Create Order</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            <IconPlus width={18} height={18} />
+          </span>
+          Create Order
+        </h3>
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div>
               <label>Customer</label>
-              <select
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-              >
+              <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
                 <option value="">Select customer…</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -149,56 +166,77 @@ export default function Orders() {
           </div>
 
           <label>Order Items</label>
-          {lines.map((line, index) => (
-            <div className="line-item" key={index}>
-              <select
-                value={line.product_id}
-                onChange={(e) => updateLine(index, "product_id", e.target.value)}
-              >
-                <option value="">Select product…</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — ${Number(p.price).toFixed(2)} (stock: {p.quantity})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                min="1"
-                value={line.quantity}
-                onChange={(e) => updateLine(index, "quantity", e.target.value)}
-                placeholder="Qty"
-              />
-              <button
-                type="button"
-                className="btn-danger btn-sm"
-                onClick={() => removeLine(index)}
-                disabled={lines.length === 1}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+          <motion.div variants={container} initial="hidden" animate="show">
+            <AnimatePresence initial={false}>
+              {lines.map((line, index) => (
+                <motion.div
+                  className="line-item"
+                  key={index}
+                  variants={rowItem}
+                  exit="exit"
+                  layout
+                >
+                  <select
+                    value={line.product_id}
+                    onChange={(e) => updateLine(index, "product_id", e.target.value)}
+                  >
+                    <option value="">Select product…</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — ${Number(p.price).toFixed(2)} (stock: {p.quantity})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    value={line.quantity}
+                    onChange={(e) => updateLine(index, "quantity", e.target.value)}
+                    placeholder="Qty"
+                  />
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => removeLine(index)}
+                    disabled={lines.length === 1}
+                  >
+                    <IconTrash width={15} height={15} />
+                  </Button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
 
-          <div className="row-actions" style={{ marginTop: 6, marginBottom: 14 }}>
-            <button type="button" className="btn-secondary btn-sm" onClick={addLine}>
-              + Add Item
-            </button>
+          <div className="row-actions" style={{ marginTop: 6 }}>
+            <Button type="button" variant="secondary" size="sm" onClick={addLine}>
+              <IconPlus width={15} height={15} /> Add Item
+            </Button>
           </div>
 
-          <p>
-            <strong>Estimated Total: ${estimatedTotal().toFixed(2)}</strong>{" "}
-            <span className="muted">(final total calculated by the server)</span>
-          </p>
+          <div className="total-bar">
+            <span className="muted">
+              Estimated total <span style={{ fontSize: 12 }}>(server calculates the final amount)</span>
+            </span>
+            <span className="total-value">${estimatedTotal().toFixed(2)}</span>
+          </div>
 
-          <button type="submit" className="btn-primary" disabled={saving}>
+          <Button type="submit" disabled={saving}>
             {saving ? "Placing…" : "Place Order"}
-          </button>
+          </Button>
         </form>
       </div>
 
       <div className="card">
-        <h3>Order List</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            <IconCart width={18} height={18} />
+          </span>
+          Order List
+          <span className="badge badge-brand" style={{ marginLeft: 6 }}>
+            {orders.length}
+          </span>
+        </h3>
         <div className="table-wrap">
           <table>
             <thead>
@@ -211,105 +249,96 @@ export default function Orders() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {orders.length ? (
-                orders.map((o) => (
-                  <tr key={o.id}>
-                    <td>{o.id}</td>
-                    <td>{o.customer_name}</td>
-                    <td>{o.items.length}</td>
-                    <td>${Number(o.total_amount).toFixed(2)}</td>
-                    <td>
-                      <span className="badge badge-ok">{o.status}</span>
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button
-                          className="btn-secondary btn-sm"
-                          onClick={() => viewDetails(o.id)}
-                        >
-                          View
-                        </button>
-                        <button
-                          className="btn-danger btn-sm"
-                          onClick={() => handleDelete(o.id)}
-                        >
-                          Delete
-                        </button>
+            <motion.tbody variants={container} initial="hidden" animate="show">
+              <AnimatePresence>
+                {orders.length ? (
+                  orders.map((o) => (
+                    <motion.tr key={o.id} variants={rowItem} exit="exit" layout>
+                      <td>#{o.id}</td>
+                      <td className="strong">{o.customer_name}</td>
+                      <td>{o.items.length}</td>
+                      <td className="strong">${Number(o.total_amount).toFixed(2)}</td>
+                      <td>
+                        <span className="badge badge-ok">
+                          <span className="dot" />
+                          {o.status}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <Button variant="secondary" size="sm" onClick={() => viewDetails(o.id)}>
+                            <IconEye width={15} height={15} /> View
+                          </Button>
+                          <Button variant="danger" size="sm" onClick={() => handleDelete(o.id)}>
+                            <IconTrash width={15} height={15} />
+                          </Button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="6" className="empty">
+                      <div className="empty-illustration">
+                        <IconInbox width={26} height={26} />
                       </div>
+                      No orders yet. Create one above.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="empty">
-                    No orders yet. Create one above.
-                  </td>
-                </tr>
-              )}
-            </tbody>
+                )}
+              </AnimatePresence>
+            </motion.tbody>
           </table>
         </div>
       </div>
 
-      {selected && (
-        <div
-          onClick={() => setSelected(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.4)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 20,
-          }}
-        >
-          <div
-            className="card"
-            style={{ maxWidth: 520, width: "100%", margin: 0 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="page-header">
-              <h3 style={{ margin: 0 }}>Order #{selected.id}</h3>
-              <button className="btn-secondary btn-sm" onClick={() => setSelected(null)}>
-                Close
-              </button>
-            </div>
-            <p>
-              <strong>Customer:</strong> {selected.customer_name}
+      <Modal
+        open={!!selected}
+        title={selected ? `Order #${selected.id}` : ""}
+        onClose={() => setSelected(null)}
+      >
+        {selected && (
+          <>
+            <p style={{ marginTop: 0 }}>
+              <strong>Customer:</strong> {selected.customer_name}{" "}
+              <span className="badge badge-ok" style={{ marginLeft: 8 }}>
+                <span className="dot" />
+                {selected.status}
+              </span>
             </p>
-            <p>
-              <strong>Status:</strong> {selected.status}
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>SKU</th>
-                  <th>Qty</th>
-                  <th>Unit Price</th>
-                  <th>Subtotal</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selected.items.map((it) => (
-                  <tr key={it.id}>
-                    <td>{it.product_name}</td>
-                    <td>{it.product_sku}</td>
-                    <td>{it.quantity}</td>
-                    <td>${Number(it.unit_price).toFixed(2)}</td>
-                    <td>${(Number(it.unit_price) * it.quantity).toFixed(2)}</td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Qty</th>
+                    <th>Unit Price</th>
+                    <th>Subtotal</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <h3 style={{ textAlign: "right" }}>
-              Total: ${Number(selected.total_amount).toFixed(2)}
-            </h3>
-          </div>
-        </div>
-      )}
-    </>
+                </thead>
+                <tbody>
+                  {selected.items.map((it) => (
+                    <tr key={it.id}>
+                      <td className="strong">{it.product_name}</td>
+                      <td>{it.product_sku}</td>
+                      <td>{it.quantity}</td>
+                      <td>${Number(it.unit_price).toFixed(2)}</td>
+                      <td>${(Number(it.unit_price) * it.quantity).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="total-bar" style={{ marginBottom: 0 }}>
+              <span className="muted">Order total</span>
+              <span className="total-value">
+                ${Number(selected.total_amount).toFixed(2)}
+              </span>
+            </div>
+          </>
+        )}
+      </Modal>
+    </PageTransition>
   );
 }

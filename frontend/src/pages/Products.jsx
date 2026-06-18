@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import api, { getErrorMessage } from "../api/client.js";
-import Alert from "../components/Alert.jsx";
+import Toaster from "../components/Toaster.jsx";
+import PageTransition from "../components/PageTransition.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import Button from "../components/Button.jsx";
+import { container, rowItem } from "../motion.js";
+import { IconBox, IconEdit, IconTrash, IconPlus, IconInbox } from "../components/icons.jsx";
 
 const emptyForm = { name: "", sku: "", price: "", quantity: "" };
 
@@ -102,16 +108,23 @@ export default function Products() {
   }
 
   return (
-    <>
-      <div className="page-header">
-        <h2>Products</h2>
-      </div>
+    <PageTransition>
+      <Toaster
+        error={error}
+        success={success}
+        onClearError={() => setError("")}
+        onClearSuccess={() => setSuccess("")}
+      />
 
-      <Alert message={error} onClose={() => setError("")} />
-      <Alert type="success" message={success} onClose={() => setSuccess("")} />
+      <PageHeader title="Products" subtitle="Create, update and track your catalogue." />
 
       <div className="card">
-        <h3>{editingId ? "Edit Product" : "Add Product"}</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            {editingId ? <IconEdit width={18} height={18} /> : <IconPlus width={18} height={18} />}
+          </span>
+          {editingId ? "Edit Product" : "Add Product"}
+        </h3>
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div>
@@ -153,20 +166,28 @@ export default function Products() {
             </div>
           </div>
           <div className="row-actions">
-            <button type="submit" className="btn-primary" disabled={saving}>
+            <Button type="submit" disabled={saving}>
               {saving ? "Saving…" : editingId ? "Update Product" : "Add Product"}
-            </button>
+            </Button>
             {editingId && (
-              <button type="button" className="btn-secondary" onClick={cancelEdit}>
+              <Button type="button" variant="secondary" onClick={cancelEdit}>
                 Cancel
-              </button>
+              </Button>
             )}
           </div>
         </form>
       </div>
 
       <div className="card">
-        <h3>Product List</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            <IconBox width={18} height={18} />
+          </span>
+          Product List
+          <span className="badge badge-brand" style={{ marginLeft: 6 }}>
+            {products.length}
+          </span>
+        </h3>
         <div className="table-wrap">
           <table>
             <thead>
@@ -179,52 +200,48 @@ export default function Products() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {products.length ? (
-                products.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.id}</td>
-                    <td>{p.name}</td>
-                    <td>{p.sku}</td>
-                    <td>${Number(p.price).toFixed(2)}</td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          p.quantity < 10 ? "badge-low" : "badge-ok"
-                        }`}
-                      >
-                        {p.quantity}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button
-                          className="btn-secondary btn-sm"
-                          onClick={() => startEdit(p)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="btn-danger btn-sm"
-                          onClick={() => handleDelete(p.id)}
-                        >
-                          Delete
-                        </button>
+            <motion.tbody variants={container} initial="hidden" animate="show">
+              <AnimatePresence>
+                {products.length ? (
+                  products.map((p) => (
+                    <motion.tr key={p.id} variants={rowItem} exit="exit" layout>
+                      <td>{p.id}</td>
+                      <td className="strong">{p.name}</td>
+                      <td>{p.sku}</td>
+                      <td>${Number(p.price).toFixed(2)}</td>
+                      <td>
+                        <span className={`badge ${p.quantity < 10 ? "badge-low" : "badge-ok"}`}>
+                          <span className="dot" />
+                          {p.quantity}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <Button variant="secondary" size="sm" onClick={() => startEdit(p)}>
+                            <IconEdit width={15} height={15} /> Edit
+                          </Button>
+                          <Button variant="danger" size="sm" onClick={() => handleDelete(p.id)}>
+                            <IconTrash width={15} height={15} />
+                          </Button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="6" className="empty">
+                      <div className="empty-illustration">
+                        <IconInbox width={26} height={26} />
                       </div>
+                      No products yet. Add one above.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="empty">
-                    No products yet. Add one above.
-                  </td>
-                </tr>
-              )}
-            </tbody>
+                )}
+              </AnimatePresence>
+            </motion.tbody>
           </table>
         </div>
       </div>
-    </>
+    </PageTransition>
   );
 }

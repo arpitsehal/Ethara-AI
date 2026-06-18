@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import api, { getErrorMessage } from "../api/client.js";
-import Alert from "../components/Alert.jsx";
+import Toaster from "../components/Toaster.jsx";
+import PageTransition from "../components/PageTransition.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import Button from "../components/Button.jsx";
+import { container, rowItem } from "../motion.js";
+import { IconUsers, IconPlus, IconTrash, IconInbox } from "../components/icons.jsx";
 
 const emptyForm = { full_name: "", email: "", phone: "" };
 
@@ -73,16 +79,23 @@ export default function Customers() {
   }
 
   return (
-    <>
-      <div className="page-header">
-        <h2>Customers</h2>
-      </div>
+    <PageTransition>
+      <Toaster
+        error={error}
+        success={success}
+        onClearError={() => setError("")}
+        onClearSuccess={() => setSuccess("")}
+      />
 
-      <Alert message={error} onClose={() => setError("")} />
-      <Alert type="success" message={success} onClose={() => setSuccess("")} />
+      <PageHeader title="Customers" subtitle="Manage the people who place orders." />
 
       <div className="card">
-        <h3>Add Customer</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            <IconPlus width={18} height={18} />
+          </span>
+          Add Customer
+        </h3>
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div>
@@ -111,14 +124,22 @@ export default function Customers() {
               />
             </div>
           </div>
-          <button type="submit" className="btn-primary" disabled={saving}>
+          <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : "Add Customer"}
-          </button>
+          </Button>
         </form>
       </div>
 
       <div className="card">
-        <h3>Customer List</h3>
+        <h3 className="card-title">
+          <span className="card-icon">
+            <IconUsers width={18} height={18} />
+          </span>
+          Customer List
+          <span className="badge badge-brand" style={{ marginLeft: 6 }}>
+            {customers.length}
+          </span>
+        </h3>
         <div className="table-wrap">
           <table>
             <thead>
@@ -130,35 +151,37 @@ export default function Customers() {
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {customers.length ? (
-                customers.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.id}</td>
-                    <td>{c.full_name}</td>
-                    <td>{c.email}</td>
-                    <td>{c.phone || <span className="muted">—</span>}</td>
-                    <td>
-                      <button
-                        className="btn-danger btn-sm"
-                        onClick={() => handleDelete(c.id)}
-                      >
-                        Delete
-                      </button>
+            <motion.tbody variants={container} initial="hidden" animate="show">
+              <AnimatePresence>
+                {customers.length ? (
+                  customers.map((c) => (
+                    <motion.tr key={c.id} variants={rowItem} exit="exit" layout>
+                      <td>{c.id}</td>
+                      <td className="strong">{c.full_name}</td>
+                      <td>{c.email}</td>
+                      <td>{c.phone || <span className="muted">—</span>}</td>
+                      <td>
+                        <Button variant="danger" size="sm" onClick={() => handleDelete(c.id)}>
+                          <IconTrash width={15} height={15} />
+                        </Button>
+                      </td>
+                    </motion.tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" className="empty">
+                      <div className="empty-illustration">
+                        <IconInbox width={26} height={26} />
+                      </div>
+                      No customers yet. Add one above.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="5" className="empty">
-                    No customers yet. Add one above.
-                  </td>
-                </tr>
-              )}
-            </tbody>
+                )}
+              </AnimatePresence>
+            </motion.tbody>
           </table>
         </div>
       </div>
-    </>
+    </PageTransition>
   );
 }

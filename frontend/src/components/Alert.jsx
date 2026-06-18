@@ -1,22 +1,31 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { IconAlertTriangle, IconCheckCircle, IconClose } from "./icons.jsx";
+
+// Toast-style alert that slides in from the right and auto-stacks.
 export default function Alert({ type = "error", message, onClose }) {
-  if (!message) return null;
+  const Icon = type === "success" ? IconCheckCircle : IconAlertTriangle;
   return (
-    <div className={`alert alert-${type}`}>
-      <span>{message}</span>
-      {onClose && (
-        <button
-          onClick={onClose}
-          style={{
-            float: "right",
-            background: "transparent",
-            padding: 0,
-            fontWeight: 700,
-          }}
-          aria-label="Dismiss"
+    <AnimatePresence>
+      {message && (
+        <motion.div
+          className={`alert alert-${type}`}
+          initial={{ opacity: 0, x: 40, scale: 0.96 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          exit={{ opacity: 0, x: 40, scale: 0.96 }}
+          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+          role="alert"
         >
-          ×
-        </button>
+          <span className="alert-icon">
+            <Icon width={20} height={20} />
+          </span>
+          <span className="alert-msg">{message}</span>
+          {onClose && (
+            <button className="alert-close" onClick={onClose} aria-label="Dismiss">
+              <IconClose width={16} height={16} />
+            </button>
+          )}
+        </motion.div>
       )}
-    </div>
+    </AnimatePresence>
   );
 }

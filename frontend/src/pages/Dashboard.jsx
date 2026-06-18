@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import api, { getErrorMessage } from "../api/client.js";
-import Alert from "../components/Alert.jsx";
+import Toaster from "../components/Toaster.jsx";
+import PageTransition from "../components/PageTransition.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import StatCard from "../components/StatCard.jsx";
+import { container, fadeUp, rowItem } from "../motion.js";
+import {
+  IconBox,
+  IconUsers,
+  IconCart,
+  IconAlertTriangle,
+  IconInbox,
+} from "../components/icons.jsx";
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
@@ -25,35 +37,55 @@ export default function Dashboard() {
   }, []);
 
   const cards = [
-    { label: "Total Products", value: summary?.total_products ?? 0 },
-    { label: "Total Customers", value: summary?.total_customers ?? 0 },
-    { label: "Total Orders", value: summary?.total_orders ?? 0 },
-    { label: "Low Stock Products", value: summary?.low_stock_count ?? 0 },
+    { label: "Total Products", value: summary?.total_products ?? 0, Icon: IconBox },
+    { label: "Total Customers", value: summary?.total_customers ?? 0, Icon: IconUsers },
+    { label: "Total Orders", value: summary?.total_orders ?? 0, Icon: IconCart },
+    {
+      label: "Low Stock Products",
+      value: summary?.low_stock_count ?? 0,
+      Icon: IconAlertTriangle,
+      warning: true,
+    },
   ];
 
   return (
-    <>
-      <div className="page-header">
-        <h2>Dashboard</h2>
-      </div>
+    <PageTransition>
+      <Toaster error={error} onClearError={() => setError("")} />
 
-      <Alert message={error} onClose={() => setError("")} />
+      <PageHeader
+        title="Dashboard"
+        subtitle="An overview of your inventory and order activity."
+      />
 
       {loading ? (
-        <p className="muted">Loading summary…</p>
+        <div className="stats-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div className="stat-card" key={i}>
+              <div className="skeleton" style={{ height: 40, width: 40, borderRadius: 10, marginLeft: "auto" }} />
+              <div className="skeleton" style={{ height: 36, width: "60%", marginTop: 18 }} />
+            </div>
+          ))}
+        </div>
       ) : (
         <>
-          <div className="stats-grid">
+          <motion.div
+            className="stats-grid"
+            variants={container}
+            initial="hidden"
+            animate="show"
+          >
             {cards.map((c) => (
-              <div className="stat-card" key={c.label}>
-                <div className="label">{c.label}</div>
-                <div className="value">{c.value}</div>
-              </div>
+              <StatCard key={c.label} {...c} />
             ))}
-          </div>
+          </motion.div>
 
-          <div className="card">
-            <h3>Low Stock Products</h3>
+          <motion.div className="card" variants={fadeUp} initial="hidden" animate="show">
+            <h3 className="card-title">
+              <span className="card-icon">
+                <IconAlertTriangle width={18} height={18} />
+              </span>
+              Low Stock Products
+            </h3>
             <div className="table-wrap">
               <table>
                 <thead>
@@ -64,31 +96,37 @@ export default function Dashboard() {
                     <th>Quantity</th>
                   </tr>
                 </thead>
-                <tbody>
+                <motion.tbody variants={container} initial="hidden" animate="show">
                   {summary?.low_stock_products?.length ? (
                     summary.low_stock_products.map((p) => (
-                      <tr key={p.id}>
-                        <td>{p.name}</td>
+                      <motion.tr key={p.id} variants={rowItem}>
+                        <td className="strong">{p.name}</td>
                         <td>{p.sku}</td>
                         <td>${Number(p.price).toFixed(2)}</td>
                         <td>
-                          <span className="badge badge-low">{p.quantity}</span>
+                          <span className="badge badge-low">
+                            <span className="dot" />
+                            {p.quantity}
+                          </span>
                         </td>
-                      </tr>
+                      </motion.tr>
                     ))
                   ) : (
                     <tr>
                       <td colSpan="4" className="empty">
-                        No low stock products. 🎉
+                        <div className="empty-illustration">
+                          <IconInbox width={26} height={26} />
+                        </div>
+                        All products are well stocked. 🎉
                       </td>
                     </tr>
                   )}
-                </tbody>
+                </motion.tbody>
               </table>
             </div>
-          </div>
+          </motion.div>
         </>
       )}
-    </>
+    </PageTransition>
   );
 }
