@@ -1,0 +1,63 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..database import get_db
+
+router = APIRouter(prefix="/customers", tags=["Customers"])
+
+
+@router.post("", response_model=schemas.CustomerOut, status_code=status.HTTP_201_CREATED)
+def create_customer(payload: schemas.CustomerCreate, db: Session = Depends(get_db)):
+    existing = (
+        db.query(models.Customer)
+        .filter(models.Customer.email == payload.email)
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A customer with email '{payload.email}' already exists.",
+        )
+    customer = models.Customer(
+        full_name=payload.full_name,
+        email=str(payload.email),
+        phone=payload.phone,
+    )
+    db.add(customer)
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+@router.get("", response_model=list[schemas.CustomerOut])
+def list_customers(db: Session = Depends(get_db)):
+    return db.query(models.Customer).order_by(models.Customer.id).all()
+
+
+@router.get("/{customer_id}", response_model=schemas.CustomerOut)
+def get_customer(customer_id: int, db: Session = Depends(get_db)):
+    customer = db.get(models.Customer, customer_id)
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found.")
+    return customer
+
+
+@router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_customer(customer_id: int, db: Session = Depends(get_db)):
+    customer = db.get(models.Customer, customer_id)
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found.")
+
+    has_orders = (
+        db.query(models.Order).filter(models.Order.customer_id == customer_id).first()
+    )
+    if has_orders:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete a customer who has existing orders.",
+        )
+
+    db.delete(customer)
+    db.commit()
+    return None

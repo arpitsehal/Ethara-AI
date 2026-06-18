@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+# Prevent Python from writing .pyc files and enable unbuffered logging.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Install dependencies first to leverage Docker layer caching.
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+# Copy application source.
+COPY app ./app
+
+# Create and use a non-root user for security.
+RUN useradd --create-home appuser
+USER appuser
+
+EXPOSE 8000
+
+# Honour a platform-injected $PORT (Render/Railway/Fly), defaulting to 8000.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
