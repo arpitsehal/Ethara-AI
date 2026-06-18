@@ -70,6 +70,18 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     product = db.get(models.Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found.")
+
+    referenced = (
+        db.query(models.OrderItem)
+        .filter(models.OrderItem.product_id == product_id)
+        .first()
+    )
+    if referenced:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete a product that is referenced by existing orders.",
+        )
+
     db.delete(product)
     db.commit()
     return None

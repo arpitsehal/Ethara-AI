@@ -16,6 +16,23 @@ class Settings(BaseSettings):
     low_stock_threshold: int = 10
 
     @property
+    def sqlalchemy_url(self) -> str:
+        """Normalise the connection string to the psycopg v3 driver.
+
+        Managed hosts (Render, Railway, Fly, Heroku) hand out URLs that begin
+        with ``postgres://`` or ``postgresql://``, which SQLAlchemy maps to the
+        psycopg2 driver. We ship psycopg v3, so rewrite the scheme accordingly.
+        """
+        url = self.database_url
+        if url.startswith("postgresql+"):
+            return url
+        if url.startswith("postgresql://"):
+            return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        if url.startswith("postgres://"):
+            return url.replace("postgres://", "postgresql+psycopg://", 1)
+        return url
+
+    @property
     def cors_origins_list(self) -> list[str]:
         if self.cors_origins.strip() == "*":
             return ["*"]
